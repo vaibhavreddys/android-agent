@@ -61,20 +61,26 @@ preferred when they exist.
 
 ## Install
 
-Requires Python 3.9+, `adb` on `PATH`, and a device with USB debugging enabled.
+Requires Python 3.10+, `adb` on `PATH`, and a device with USB debugging enabled.
+
+```bash
+# CLI only (one dependency: uiautomator2)
+pip install android-agent
+
+# CLI + MCP server
+pip install "android-agent[mcp]"
+
+# Isolated, no venv needed
+pipx install "android-agent[mcp]"
+```
+
+Working from source:
 
 ```bash
 git clone https://github.com/vaibhavreddys/android-agent
 cd android-agent
-
-# CLI only (one dependency: uiautomator2)
-pip install -e .
-
-# CLI + MCP server
 pip install -e ".[mcp]"
 ```
-
-`pipx install` works too if you'd rather not touch a venv.
 
 ## CLI
 
@@ -168,10 +174,10 @@ rather than shelling out per call.
 Details that took longer than they should have, written up so you don't repeat
 them:
 
-- **[A locked phone looks exactly like a broken app](docs/locked-device.md)** —
+- **[A locked phone looks exactly like a broken app](https://github.com/vaibhavreddys/android-agent/blob/main/docs/locked-device.md)** —
   why an empty element list plus a black screenshot is a keyguard problem, and
   the ~0.1 s detection that replaces a ~10 s one.
-- **[When wireless ADB switches itself off](docs/wireless-adb.md)** — the
+- **[When wireless ADB switches itself off](https://github.com/vaibhavreddys/android-agent/blob/main/docs/wireless-adb.md)** — the
   measured root cause (band steering, not mDNS) and the five churn bugs that make
   watchdog tooling flaky.
 
@@ -208,4 +214,4 @@ A few smaller decisions visible in the code:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/vaibhavreddys/android-agent/blob/main/LICENSE).

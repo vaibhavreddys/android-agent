@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,14 +7,24 @@ name = "android-agent"
 version = "0.1.0"
 description = "State-aware Android UI harness for coding agents: compact JSON state, closed-loop actions, MCP server."
 readme = "README.md"
-requires-python = ">=3.9"
-license = { text = "MIT" }
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "vaibhavreddys", email = "vaibhavreddys@users.noreply.github.com" },
+]
 keywords = ["android", "adb", "uiautomator", "mcp", "ai-agent", "automation", "llm"]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Environment :: Console",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
     "Topic :: Software Development :: Testing",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
@@ -23,19 +33,21 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.0"]
-dev = ["ruff>=0.6"]
+mcp = ["mcp>=1.2"]
+dev = ["build>=1.2", "twine>=5.0", "ruff>=0.6", "pytest>=8"]
 
 [project.scripts]
 android-agent = "android_agent:main"
-android-agent-mcp = "mcp_server:main"
+android-agent-mcp = "android_agent_mcp:main"
 
 [project.urls]
+Homepage = "https://github.com/vaibhavreddys/android-agent"
 Source = "https://github.com/vaibhavreddys/android-agent"
+Issues = "https://github.com/vaibhavreddys/android-agent/issues"
 
 [tool.setuptools]
-py-modules = ["android_agent", "mcp_server"]
+py-modules = ["android_agent", "android_agent_mcp"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py310"
