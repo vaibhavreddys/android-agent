@@ -64,7 +64,7 @@ preferred when they exist.
 Requires Python 3.9+, `adb` on `PATH`, and a device with USB debugging enabled.
 
 ```bash
-git clone https://github.com/YOUR-GH-USER/android-agent
+git clone https://github.com/vaibhavreddys/android-agent
 cd android-agent
 
 # CLI only (one dependency: uiautomator2)

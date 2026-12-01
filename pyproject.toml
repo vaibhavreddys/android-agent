@@ -31,7 +31,7 @@ android-agent = "android_agent:main"
 android-agent-mcp = "mcp_server:main"
 
 [project.urls]
-Source = "https://github.com/YOUR-GH-USER/android-agent"
+Source = "https://github.com/vaibhavreddys/android-agent"
 
 [tool.setuptools]
 py-modules = ["android_agent", "mcp_server"]
