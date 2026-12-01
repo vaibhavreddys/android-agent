@@ -4,6 +4,7 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/android-agent?style=for-the-badge&logo=python&logoColor=white)](https://pypi.org/project/android-agent/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](https://github.com/vaibhavreddys/android-agent/blob/main/LICENSE)
 [![MCP compatible](https://img.shields.io/badge/MCP-compatible-00D4AA?style=for-the-badge)](https://modelcontextprotocol.io/)
+[![android-agent MCP server](https://glama.ai/mcp/servers/vaibhavreddys/android-agent/badges/score.svg)](https://glama.ai/mcp/servers/vaibhavreddys/android-agent)
 
 <!-- mcp-name: io.github.vaibhavreddys/android-agent -->
 
@@ -202,6 +203,10 @@ behaviour cannot drift. It exposes 20 tools — `get_state`, `tap`, `tap_at`,
 `dump_ui`, `list_devices`, `set_target_app`, `reconnect` — and keeps a
 **persistent device session**, which is the whole point of running as a server
 rather than shelling out per call.
+
+Listed on [Glama](https://glama.ai/mcp/servers/vaibhavreddys/android-agent): you
+can browse the tool definitions, check the quality score, and try the server
+online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
 
 ## Design notes
 
