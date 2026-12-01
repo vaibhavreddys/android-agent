@@ -1,0 +1,48 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vaibhavreddys/android-agent",
+  "title": "android-agent",
+  "description": "State-aware Android UI harness: compact JSON state and verified actions for coding agents.",
+  "websiteUrl": "https://github.com/vaibhavreddys/android-agent#readme",
+  "repository": {
+    "url": "https://github.com/vaibhavreddys/android-agent",
+    "source": "github",
+    "id": "1479680155"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "android-agent",
+      "version": "0.1.1",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "ANDROID_AGENT_APP_PACKAGE",
+          "description": "Default target app package, e.g. com.example.app",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "ANDROID_AGENT_SERIAL",
+          "description": "adb serial to pin one transport when several are online",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "ANDROID_AGENT_UNLOCK_PIN",
+          "description": "PIN used to unlock a secured device; never persisted",
+          "format": "string",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

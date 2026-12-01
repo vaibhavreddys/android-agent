@@ -17,3 +17,8 @@ venv/
 .DS_Store
 .idea/
 .vscode/
+
+# MCP Registry / release tooling — auth tokens must never be committed
+.mcpregistry_github_token
+.mcpregistry_registry_token
+LAUNCH_CHECKLIST.md

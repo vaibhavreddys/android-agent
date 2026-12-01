@@ -1,5 +1,12 @@
 # android-agent
 
+[![PyPI version](https://img.shields.io/pypi/v/android-agent?style=for-the-badge&logo=pypi&logoColor=white)](https://pypi.org/project/android-agent/)
+[![Python versions](https://img.shields.io/pypi/pyversions/android-agent?style=for-the-badge&logo=python&logoColor=white)](https://pypi.org/project/android-agent/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](https://github.com/vaibhavreddys/android-agent/blob/main/LICENSE)
+[![MCP compatible](https://img.shields.io/badge/MCP-compatible-00D4AA?style=for-the-badge)](https://modelcontextprotocol.io/)
+
+<!-- mcp-name: io.github.vaibhavreddys/android-agent -->
+
 **A state-aware Android UI harness for coding agents.** It turns a phone
 (emulator, USB, or wireless adb) into a legible, scriptable surface: compact JSON
 state in, verified actions out — and an MCP server so Claude/Cursor/Codex can
@@ -63,18 +70,20 @@ preferred when they exist.
 
 Requires Python 3.10+, `adb` on `PATH`, and a device with USB debugging enabled.
 
+**From PyPI** (Python 3.10+):
+
 ```bash
-# CLI only (one dependency: uiautomator2)
-pip install android-agent
-
-# CLI + MCP server
-pip install "android-agent[mcp]"
-
-# Isolated, no venv needed
-pipx install "android-agent[mcp]"
+pip install android-agent                                   # CLI only
+pip install "android-agent[mcp]"                            # CLI + MCP server
+pipx install "android-agent[mcp]"                           # isolated, no venv to manage
+uvx --from "android-agent[mcp]" android-agent-mcp           # zero-install MCP server
 ```
 
-Working from source:
+`pip`/`pipx` need `adb` on `PATH`; `uvx` fetches the package on first run and
+caches it. Pick `[mcp]` if you want Claude/Cursor/Codex to drive the device —
+the bare package has only one dependency (`uiautomator2`).
+
+**From source:**
 
 ```bash
 git clone https://github.com/vaibhavreddys/android-agent
@@ -238,8 +247,9 @@ A few smaller decisions visible in the code:
   do not control.
 - **`ANDROID_AGENT_UNLOCK_PIN`** is read from the environment and sent through
   `input text`. It is never written to disk or logged.
-- **Releases** are built and published by this repo's GitHub Actions workflow
-  using OIDC Trusted Publishing, so no long-lived PyPI token exists to leak.
+- **Releases** are built and validated in CI (`twine check`). Uploads use either
+  OIDC Trusted Publishing from GitHub Actions or a PyPI API token supplied at
+  release time — no credential is stored in this repo.
 
 ## Limitations
 

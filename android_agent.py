@@ -101,7 +101,7 @@ Notes:
   Every action prints the NEW state so the agent can verify the effect immediately.
 """.strip()
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 SYSTEM_DIALOGS = {
     "android",
