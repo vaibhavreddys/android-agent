@@ -1,0 +1,22 @@
+{
+  "name": "login-then-open-home",
+  "description": "Example multi-step flow. One connection, one dump per step.",
+  "steps": [
+    { "cmd": "launch", "args": ["com.example.app"] },
+    { "expect": "Sign in", "timeout": 15 },
+
+    { "cmd": "tap", "args": ["phone_input"], "note": "resource-id beats a ref" },
+    { "cmd": "type", "args": ["phone_input", "9876543210"] },
+
+    { "tap": "continue_button" },
+    { "expect": "Enter the code" },
+
+    { "cmd": "tap", "args": ["otp_input"] },
+    { "cmd": "type", "args": ["otp_input", "123456"] },
+
+    { "tap": "verify_button" },
+    { "expect": "Home", "timeout": 20 },
+
+    { "cmd": "shell", "args": ["dumpsys activity activities | grep topResumedActivity"] }
+  ]
+}

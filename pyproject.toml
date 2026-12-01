@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "android-agent"
+version = "0.1.0"
+description = "State-aware Android UI harness for coding agents: compact JSON state, closed-loop actions, MCP server."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["android", "adb", "uiautomator", "mcp", "ai-agent", "automation", "llm"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "uiautomator2>=3.0,<4",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.0"]
+dev = ["ruff>=0.6"]
+
+[project.scripts]
+android-agent = "android_agent:main"
+android-agent-mcp = "mcp_server:main"
+
+[project.urls]
+Source = "https://github.com/YOUR-GH-USER/android-agent"
+
+[tool.setuptools]
+py-modules = ["android_agent", "mcp_server"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"

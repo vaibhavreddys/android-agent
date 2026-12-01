@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tool artifacts (state screenshots, raw dumps, flows output)
+.devloop/
+*.png
+!docs/*.png
+*.xml
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
