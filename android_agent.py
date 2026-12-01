@@ -62,6 +62,11 @@ Commands:
 
 Flags (before the command):
   --app PACKAGE           Target a specific app package.
+  --allow PACKAGE         Also accept this package as "the app" (repeatable).
+                          Android hands off between packages all the time:
+                          Settings -> Settings Intelligence for search, share
+                          sheets, permission prompts, in-app WebViews. Without
+                          --allow those hand-offs read as 'target_app_not_focused'.
   --serial SERIAL         Pin a specific adb transport. Also settable with
                           ANDROID_AGENT_SERIAL or ANDROID_SERIAL.
   --bounds                Include raw bounds in output. Default strips them.
@@ -80,6 +85,8 @@ refs do not.
 
 Environment:
   ANDROID_AGENT_APP_PACKAGE   default app package
+  ANDROID_AGENT_ALLOWED_PACKAGES  comma-separated extra packages accepted as
+                              "the app" (same as repeated --allow)
   ANDROID_AGENT_SCREENSHOT    default screenshot path
   ANDROID_AGENT_STATE_DIR     where state/dump artifacts land
   ANDROID_AGENT_UNLOCK_PIN    PIN used to unlock a secured device
@@ -115,6 +122,25 @@ TESTID_LABEL_SUFFIXES = ("_button", "_input")
 # labels an agent needs; they add noise to visible_texts. Kept as a named
 # constant so the behaviour is obvious and easy to change.
 DECIMAL_TEXT_RE = re.compile(r"^\d+\.\d$")
+
+# Android editors are not all called EditText: AutoCompleteTextView backs most
+# search fields, TextInputEditText backs Material text fields, and OEMs subclass
+# freely. Missing them means an agent cannot tell which node accepts typing.
+EDITABLE_CLASSES = {
+    "EditText",
+    "TextInputEditText",
+    "AppCompatEditText",
+    "AutoCompleteTextView",
+    "MultiAutoCompleteTextView",
+    "GuidedActionEditText",
+    "RecipientEditTextView",
+}
+
+
+def _is_editable_class(cls):
+    cls = cls or ""
+    return cls in EDITABLE_CLASSES or cls.endswith("EditText")
+
 
 KEY_ALIASES = {
     "back": "KEYCODE_BACK",
@@ -224,6 +250,11 @@ def resolve_adb():
 def parse_cli(argv):
     opts = {
         "target_package": (os.getenv("ANDROID_AGENT_APP_PACKAGE") or "").strip() or None,
+        "allowed_packages": [
+            p.strip()
+            for p in os.getenv("ANDROID_AGENT_ALLOWED_PACKAGES", "").split(",")
+            if p.strip()
+        ],
         "include_bounds": False,
         "screenshot_path": default_screenshot_path(),
         "serial": os.getenv("ANDROID_AGENT_SERIAL", "") or os.getenv("ANDROID_SERIAL", ""),
@@ -255,6 +286,16 @@ def parse_cli(argv):
                     "hint": "Usage: --serial <adb serial or ip:port>",
                 })
             opts["serial"] = args[i + 1]
+            i += 2
+            continue
+
+        if arg == "--allow":
+            if i + 1 >= len(args):
+                fail({
+                    "error": "missing_package",
+                    "hint": "Usage: --allow com.android.settings.intelligence",
+                })
+            opts["allowed_packages"].append(args[i + 1])
             i += 2
             continue
 
@@ -298,7 +339,7 @@ def parse_cli(argv):
                 "error": "unknown_flag",
                 "flag": arg,
                 "supported_flags": [
-                    "--app", "--bounds", "--screenshot", "--no-screenshot",
+                    "--app", "--allow", "--bounds", "--screenshot", "--no-screenshot",
                     "--compact", "--verbose", "--serial", "--version",
                 ],
             })
@@ -337,8 +378,9 @@ def parse_component_from_line(line: str):
 def get_focused_app(d):
     # Order matters. `uiautomator2.app_current()` is NOT reliable on every
     # device - on one Samsung build it reported a stale package (the browser)
-    # while the target app was plainly resumed, which made `state` report target_app_not_focused and return no elements. The
-    # activity manager is authoritative, so it goes first; app_current is
+    # while the target app was plainly resumed, which made `state` report
+    # target_app_not_focused and return no elements. The activity manager is
+    # authoritative, so it goes first; app_current is
     # demoted to a last resort (it is also slow on Samsung).
     for shell_cmd, source in (
         (
@@ -396,6 +438,43 @@ def _is_inside(outer_bounds, inner_bounds):
 
 def _looks_like_testid(s):
     return bool(TESTID_RE.match(s or ""))
+
+
+def _is_foreign_focus(target_package, focus_package, ctx):
+    """True when the foreground app is neither the pinned target nor an allowed
+    hand-off.
+
+    Android apps legitimately hand off to other packages all the time: Settings
+    opens Settings Intelligence for search, a permission prompt is owned by the
+    permission controller, a share sheet is owned by the chooser, a WebView is
+    owned by the browser. Treating those as "the wrong app" is right; *blinding*
+    the agent because of it is not, which is why build_state still reads the
+    focused package and only flags the mismatch.
+    """
+    if not target_package or not focus_package:
+        return False
+    if focus_package == target_package:
+        return False
+    if focus_package in SYSTEM_DIALOGS:
+        return False
+    allowed = ctx.get("allowed_packages") or []
+    return focus_package not in allowed
+
+
+def _resolve_read_package(ctx, focus_package):
+    """(package to read the UI from, is_foreign).
+
+    Read the package that is actually in the foreground - unless it is a system
+    dialog, where the app's own hierarchy is still behind it and worth keeping.
+    """
+    target = ctx.get("target_package")
+
+    if focus_package and target and focus_package != target:
+        if focus_package in SYSTEM_DIALOGS:
+            return target, False
+        return focus_package, _is_foreign_focus(target, focus_package, ctx)
+
+    return (target or focus_package), False
 
 
 def _display_size(d):
@@ -497,7 +576,10 @@ def simplify_ui_xml(xml_data: str, app_package: str):
             "bounds": b,
         }
 
-        if node["id"] and not node["id"].startswith("android:id/"):
+        if node["id"] and (
+                not node["id"].startswith("android:id/")
+                or _is_editable_class(node["cls"])
+        ):
             item["id"] = node["id"]
 
         if node["clickable"] or node["long_clickable"]:
@@ -513,7 +595,7 @@ def simplify_ui_xml(xml_data: str, app_package: str):
         elements.append(item)
 
     for node in kept:
-        is_edit = node["cls"] == "EditText"
+        is_edit = _is_editable_class(node["cls"])
         interactive = (
                 node["clickable"]
                 or node["long_clickable"]
@@ -560,9 +642,9 @@ def simplify_ui_xml(xml_data: str, app_package: str):
         elif node["desc"]:
             add_element(node, node["desc"], clickable=False)
 
-    def is_testid_label(l):
-        l = l or ""
-        return l.startswith(TESTID_LABEL_PREFIXES) or l.endswith(TESTID_LABEL_SUFFIXES)
+    def is_testid_label(label):
+        label = label or ""
+        return label.startswith(TESTID_LABEL_PREFIXES) or label.endswith(TESTID_LABEL_SUFFIXES)
 
     merged = []
     for e in elements:
@@ -584,6 +666,11 @@ def simplify_ui_xml(xml_data: str, app_package: str):
 
         if e.get("editable") and not cur.get("editable"):
             cur["editable"] = True
+            # The incoming node is the real input; a wrapper's id points at a
+            # container that swallows writes. Keep the input's own handles.
+            if e.get("id"):
+                cur["id"] = e["id"]
+            cur["value"] = e.get("value", "")
 
         if is_testid_label(cur["label"]) and not is_testid_label(e["label"]):
             if not cur.get("id"):
@@ -605,14 +692,25 @@ def simplify_ui_xml(xml_data: str, app_package: str):
 # State & action layer
 # ---------------------------------------------------------------------------
 def safe_dump_hierarchy(d, retries=3, delay=0.35):
+    """Dump the hierarchy, retrying both errors and *empty* dumps.
+
+    uiautomator2 does not raise when the accessibility service returns nothing:
+    it hands back `<hierarchy/>` or a keyguard-only tree. Treating that as a
+    successful read is how an agent ends up reporting "element not found" for
+    an element that is plainly on screen, so an empty dump counts as a failure
+    here and gets the same retries as an exception.
+    """
     last_error = None
 
     for _ in range(retries):
         try:
-            return d.dump_hierarchy()
+            xml_data = d.dump_hierarchy()
+            if xml_data and "<node" in xml_data:
+                return xml_data
+            last_error = "empty hierarchy (no <node> elements)"
         except Exception as e:
             last_error = e
-            time.sleep(delay)
+        time.sleep(delay)
 
     fail({
         "error": "dump_hierarchy_failed",
@@ -642,16 +740,24 @@ def build_state(d, ctx):
         state["next_action"] = "Launch or focus the target app first, e.g. launch <package>."
         return state
 
-    if (
-            target_package
-            and focus_package != target_package
-            and focus_package not in SYSTEM_DIALOGS
-    ):
+    read_package, foreign = _resolve_read_package(ctx, focus_package)
+
+    # Report the package the elements actually came from, not the pinned one:
+    # "app_package: com.android.settings" next to Settings-Intelligence elements
+    # is exactly the kind of quiet lie that wastes an agent's next ten calls.
+    if read_package and read_package != app_package:
+        state["elements_from"] = read_package
+    state["app_package"] = read_package
+    state["target_package"] = target_package
+
+    if foreign:
         state["status"] = "target_app_not_focused"
         state["next_action"] = (
-            f"Bring {target_package} to the foreground ('launch') before reading UI."
+            f"{focus_package} is in the foreground, not {target_package}. "
+            f"Elements below belong to {focus_package}. If this hand-off is "
+            f"expected, pass --allow {focus_package} (or add it to "
+            "ANDROID_AGENT_ALLOWED_PACKAGES) to also allow acting on it."
         )
-        return state
 
     screenshot_path = ctx.get("screenshot_path")
 
@@ -666,7 +772,7 @@ def build_state(d, ctx):
             state["screenshot_error"] = str(e)
 
     xml_data = safe_dump_hierarchy(d)
-    ui = simplify_ui_xml(xml_data, app_package)
+    ui = simplify_ui_xml(xml_data, read_package)
 
     elements = ui["elements"]
     if not ctx.get("include_bounds", False):
@@ -699,27 +805,47 @@ def find_ref(d, ctx, ref):
     target_package = ctx.get("target_package")
     focus = get_focused_app(d)
     focus_package = focus.get("package")
-    app_package = target_package or focus_package
 
-    if not app_package:
+    if not (target_package or focus_package):
         fail({
             "error": "no_app_package",
             "hint": "Target app is unknown. Use --app PACKAGE or launch the app first.",
         })
 
-    if (
-            target_package
-            and focus_package != target_package
-            and focus_package not in SYSTEM_DIALOGS
-    ):
+    if _is_foreign_focus(target_package, focus_package, ctx):
         fail({
             "error": "target_app_not_focused",
             "focus": focus,
-            "hint": f"Bring {target_package} to the foreground first, e.g. launch.",
+            "hint": (
+                f"{focus_package} is in the foreground, not {target_package}. "
+                f"Bring the target back ('launch'), or re-run with "
+                f"--allow {focus_package} if the hand-off is expected."
+            ),
         })
+
+    app_package, _ = _resolve_read_package(ctx, focus_package)
 
     xml_data = safe_dump_hierarchy(d)
     ui = simplify_ui_xml(xml_data, app_package)
+
+    if not ui["elements"]:
+        # A readable dump with zero elements for the package is a different
+        # problem from "that ref is gone": the app may be mid-transition, the
+        # window may not belong to the packaged we pinned, or the screen may be
+        # locked. Saying "ref_not_found" here sends the agent hunting for a
+        # selector bug that does not exist.
+        fail({
+            "error": "empty_ui_dump",
+            "ref": ref,
+            "app_package": app_package,
+            "focus": focus,
+            "hint": (
+                f"No elements could be read from {app_package}. Re-run 'state' "
+                "once the screen settles. If it stays empty, check for a lock "
+                "screen (ANDROID_AGENT_UNLOCK_PIN), a different package in the "
+                "foreground, or another tool holding the UiAutomation slot."
+            ),
+        })
 
     # 1) ephemeral ref (e1..eN) - exact match
     for e in ui["elements"]:
@@ -1225,13 +1351,15 @@ def cmd_find(d, ctx, args):
     query = " ".join(args).lower()
     target_package = ctx.get("target_package")
     focus = get_focused_app(d)
-    app_package = target_package or focus.get("package")
+    focus_package = focus.get("package")
 
-    if not app_package:
+    if not (target_package or focus_package):
         fail({
             "error": "no_app_package",
             "hint": "Target app is unknown. Use --app PACKAGE or launch the app first.",
         })
+
+    app_package, _ = _resolve_read_package(ctx, focus_package)
 
     xml_data = safe_dump_hierarchy(d)
     ui = simplify_ui_xml(xml_data, app_package)
@@ -1370,25 +1498,35 @@ def _load_steps(source):
 
 
 def _normalize_step(step):
-    """Accept {"cmd": "tap", "args": ["e3"]} and {"tap": "e3"}."""
+    """Accept {"cmd": "tap", "args": ["e3"]} and {"tap": "e3"}.
+
+    A step that carries only "expect" reads as "wait for this text", which is
+    how the README and examples/login_flow.json use it.
+    """
     if not isinstance(step, dict):
         fail({"error": "invalid_step", "details": "each step must be an object"})
 
     reserved = {"cmd", "args", "expect", "timeout", "note", "continue_on_error"}
     cmd = step.get("cmd")
     args = step.get("args")
+    expect = step.get("expect")
 
     if cmd is None:
         shorthand = [k for k in step if k not in reserved]
-        if len(shorthand) != 1:
+
+        if len(shorthand) == 1:
+            cmd = shorthand[0]
+            value = step[cmd]
+            args = value if isinstance(value, list) else [value]
+        elif not shorthand and expect:
+            cmd, args, expect = "wait", [str(expect)], None
+        else:
             fail({
                 "error": "invalid_step",
-                "details": "use {\"cmd\": ..., \"args\": [...]} or a single {\"tap\": \"e3\"}",
+                "details": "use {\"cmd\": ..., \"args\": [...]}, a single "
+                           "{\"tap\": \"e3\"}, or {\"expect\": \"text\"}",
                 "step": step,
             })
-        cmd = shorthand[0]
-        value = step[cmd]
-        args = value if isinstance(value, list) else [value]
 
     if args is None:
         args = []
@@ -1398,7 +1536,7 @@ def _normalize_step(step):
     return {
         "cmd": cmd,
         "args": [str(a) for a in args],
-        "expect": step.get("expect"),
+        "expect": expect,
         "timeout": float(step.get("timeout", 10)),
         "note": step.get("note"),
         "continue_on_error": bool(step.get("continue_on_error", False)),
@@ -1813,6 +1951,7 @@ def open_session(options=None):
     """
     ctx = dict(options or {})
     ctx.setdefault("target_package", None)
+    ctx.setdefault("allowed_packages", [])
     ctx.setdefault("include_bounds", False)
     ctx.setdefault("screenshot_path", default_screenshot_path())
     ctx.setdefault("serial", "")

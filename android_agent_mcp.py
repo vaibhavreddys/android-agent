@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-mcp_server.py - expose android_agent as Model Context Protocol tools.
+android_agent_mcp.py - expose android_agent as Model Context Protocol tools.
 
 This is a thin adapter: every tool delegates to android_agent.dispatch(), so the
 CLI and the MCP surface cannot drift. The only thing it adds is a *persistent*
@@ -77,6 +77,11 @@ def _ensure():
     if _session["d"] is None:
         d, ctx = aa.open_session({
             "target_package": (os.getenv("ANDROID_AGENT_APP_PACKAGE") or "").strip() or None,
+            "allowed_packages": [
+                p.strip()
+                for p in os.getenv("ANDROID_AGENT_ALLOWED_PACKAGES", "").split(",")
+                if p.strip()
+            ],
             "screenshot_path": "",          # state is screenshot-free by default here
             "serial": os.getenv("ANDROID_AGENT_SERIAL", ""),
         })
@@ -273,14 +278,23 @@ def dump_ui(path: str = "") -> dict:
 
 
 @mcp.tool()
-def set_target_app(package: str) -> dict:
-    """Pin subsequent state reads and actions to one app package."""
+def set_target_app(package: str, allowed_packages: list[str] | None = None) -> dict:
+    """Pin subsequent state reads and actions to one app package.
+
+    `allowed_packages` lists extra packages that count as part of that app -
+    Android hands off between packages constantly (Settings -> Settings
+    Intelligence for search, share sheets, permission prompts, WebViews).
+    """
     try:
         _ensure()
     except aa.AgentError as e:
         return {"ok": False, **e.payload}
     _session["ctx"]["target_package"] = package
-    return {"target_package": package}
+    _session["ctx"]["allowed_packages"] = list(allowed_packages or [])
+    return {
+        "target_package": package,
+        "allowed_packages": _session["ctx"]["allowed_packages"],
+    }
 
 
 @mcp.tool()

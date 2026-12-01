@@ -106,14 +106,39 @@ Every command prints JSON. Flags go **before** the subcommand:
 | Flag | Effect |
 |---|---|
 | `--app PACKAGE` | Pin the target app; actions fail loudly if it loses focus |
+| `--allow PACKAGE` | Accept this package as "the app" too (repeatable) |
 | `--serial SERIAL` | Pin one adb transport |
 | `--compact` | Single-line JSON (fewer tokens) |
 | `--bounds` | Include raw pixel rects |
 | `--screenshot PATH` / `--no-screenshot` | Where / whether to capture |
 
+### Android hands off between packages
+
+Settings opens `com.android.settings.intelligence` for search. Share sheets,
+permission prompts and in-app WebViews are all owned by *other* packages. An
+`--app` pin that treats every one of those as "wrong app" goes blind exactly
+when the agent needs to act.
+
+So the pin is two-sided: `state` always reads the package that is actually in
+the foreground and always reports `elements_from`, and it sets
+`status: target_app_not_focused` when that package isn't yours. Reading never
+lies; only *acting* requires permission.
+
+```bash
+# read-only: flagged, but still usable
+android-agent --app com.android.settings state
+# {"status": "target_app_not_focused", "elements_from": "com.android.settings.intelligence", ...}
+
+# declare the hand-off expected, then act on it
+android-agent --app com.android.settings --allow com.android.settings.intelligence type e2 "wifi"
+```
+
+`ANDROID_AGENT_ALLOWED_PACKAGES` takes the same list, comma-separated.
+
 | Env var | Purpose |
 |---|---|
 | `ANDROID_AGENT_APP_PACKAGE` | Default target package |
+| `ANDROID_AGENT_ALLOWED_PACKAGES` | Comma-separated hand-off packages (same as repeated `--allow`) |
 | `ANDROID_AGENT_SERIAL` | Default transport |
 | `ANDROID_AGENT_UNLOCK_PIN` | PIN for a secured device (wake + unlock) |
 | `ANDROID_AGENT_STATE_DIR` | Where artifacts land (default `~/.cache/android-agent`) |
@@ -193,6 +218,11 @@ A few smaller decisions visible in the code:
   verifies and falls back to the focused field.
 - **Prefer `resource-id` only when it is unique.** List rows commonly reuse one
   id per row; blindly clicking by id always hits row 1.
+- **An empty dump is a failure, not an empty screen.** uiautomator2 does not
+  raise when accessibility returns nothing; it hands back `<hierarchy/>`. That
+  would surface as "element not found" for a button that is plainly on screen,
+  so an empty dump gets the same retries as an exception and a persistent one
+  raises `dump_hierarchy_failed` / `empty_ui_dump` instead of `ref_not_found`.
 - **Connections are serialised with an advisory lock.** A device has one
   UiAutomation slot; two agents connecting at once make atx-agent restart its
   server and the loser gets `UiAutomationService ... already registered`. The
