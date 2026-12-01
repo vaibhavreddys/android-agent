@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](https://github.com/vaibhavreddys/android-agent/blob/main/LICENSE)
 [![MCP compatible](https://img.shields.io/badge/MCP-compatible-00D4AA?style=for-the-badge)](https://modelcontextprotocol.io/)
 [![android-agent MCP server](https://glama.ai/mcp/servers/vaibhavreddys/android-agent/badges/score.svg)](https://glama.ai/mcp/servers/vaibhavreddys/android-agent)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24729700.svg)](https://doi.org/10.5281/zenodo.24729700)
 
 <!-- mcp-name: io.github.vaibhavreddys/android-agent -->
 
@@ -272,3 +273,6 @@ A few smaller decisions visible in the code:
 ## License
 
 MIT — see [LICENSE](https://github.com/vaibhavreddys/android-agent/blob/main/LICENSE).
+
+Archived on Zenodo: [10.5281/zenodo.24729700](https://doi.org/10.5281/zenodo.24729700) (v0.1.1;
+[10.5281/zenodo.24729699](https://doi.org/10.5281/zenodo.24729699) is the concept DOI for all versions).
