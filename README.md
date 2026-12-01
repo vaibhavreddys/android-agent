@@ -199,6 +199,18 @@ A few smaller decisions visible in the code:
   lock covers connect, not the whole session, so a long-lived MCP server does not
   block a CLI call.
 
+## Security notes
+
+- **Runs entirely locally.** No telemetry and no network calls of its own — the
+  only traffic is adb to the device you name.
+- **`shell` and `run` execute arbitrary commands** on the device as the shell
+  user. That is the point of an escape hatch; never point this at a device you
+  do not control.
+- **`ANDROID_AGENT_UNLOCK_PIN`** is read from the environment and sent through
+  `input text`. It is never written to disk or logged.
+- **Releases** are built and published by this repo's GitHub Actions workflow
+  using OIDC Trusted Publishing, so no long-lived PyPI token exists to leak.
+
 ## Limitations
 
 - **One UiAutomation slot.** uiautomator2, `uiautomator dump` and Maestro all
